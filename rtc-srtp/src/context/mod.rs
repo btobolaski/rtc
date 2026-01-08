@@ -31,7 +31,7 @@ pub(crate) struct SrtpSsrcState {
     ssrc: u32,
     index: u64,
     rollover_has_processed: bool,
-    replay_detector: Option<Box<dyn ReplayDetector>>,
+    replay_detector: Option<Box<dyn ReplayDetector + Send>>,
 }
 
 /// Encrypt/Decrypt state for a single SRTCP SSRC
@@ -39,7 +39,7 @@ pub(crate) struct SrtpSsrcState {
 pub(crate) struct SrtcpSsrcState {
     srtcp_index: usize,
     ssrc: u32,
-    replay_detector: Option<Box<dyn ReplayDetector>>,
+    replay_detector: Option<Box<dyn ReplayDetector + Send>>,
 }
 
 impl SrtpSsrcState {
@@ -93,7 +93,7 @@ impl SrtpSsrcState {
 /// Context can only be used for one-way operations
 /// it must either used ONLY for encryption or ONLY for decryption
 pub struct Context {
-    cipher: Box<dyn Cipher>,
+    cipher: Box<dyn Cipher + Send>,
 
     srtp_ssrc_states: HashMap<u32, SrtpSsrcState>,
     srtcp_ssrc_states: HashMap<u32, SrtcpSsrcState>,
@@ -120,7 +120,7 @@ impl Context {
             return Err(Error::SrtpSaltLength(salt_len, master_salt.len()));
         }
 
-        let cipher: Box<dyn Cipher> = match profile {
+        let cipher: Box<dyn Cipher + Send> = match profile {
             ProtectionProfile::Aes128CmHmacSha1_32
             | ProtectionProfile::Aes128CmHmacSha1_80
             | ProtectionProfile::Aes256CmHmacSha1_80
@@ -205,3 +205,6 @@ impl Context {
         self.get_srtcp_ssrc_state(ssrc).srtcp_index = index % (MAX_SRTCP_INDEX + 1);
     }
 }
+
+const fn assert_send<T: Send>() {}
+const _: () = assert_send::<Context>();
